@@ -73,6 +73,7 @@ class UserOut(BaseModel):
     id: Optional[PyObjectId] = Field(alias="_id", default=None)
     user_name: str = Field(...)
     email: EmailStr = Field(...)
+    is_admin: bool = False
 
 
 #create a model for updating a user record
