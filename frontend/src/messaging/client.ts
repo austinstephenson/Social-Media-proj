@@ -1,9 +1,9 @@
 import { signalingURL } from "../api";
 import { DrawingTransport, encodeMessage, type DrawingMessage } from "./protocol";
-import { HISTORY_LIMIT, readHistory, saveHistory, type ChatMessage } from "./history";
 
 export type Peer = { id: string; name: string; busy?: boolean };
 export type Conversation = { id: string; peer: Peer; status: "inviting" | "incoming" | "connecting" | "connected" };
+export type ChatMessage = DrawingMessage & { peerId: string; outgoing: boolean; delivery: "sending" | "delivered" | "unconfirmed" };
 export type MessagingState = {
   status: "connecting" | "online" | "offline";
   self?: Peer;
@@ -12,11 +12,10 @@ export type MessagingState = {
   selectedPeer?: Peer;
   messages: ChatMessage[];
   notice: string;
-  historyNotice: string;
   authExpired: boolean;
 };
 export const initialState: MessagingState = {
-  status: "connecting", users: [], messages: [], notice: "", historyNotice: "", authExpired: false,
+  status: "connecting", users: [], messages: [], notice: "", authExpired: false,
 };
 
 export class MessagingClient {
@@ -79,7 +78,6 @@ export class MessagingClient {
     switch (message.type) {
       case "ready":
         this.iceServers = message.iceServers;
-        if (this.state.self?.id !== message.self.id) this.patch({ messages: [], selectedPeer: undefined, historyNotice: "" });
         this.patch({ status: "online", self: message.self, notice: "" });
         break;
       case "presence":
@@ -93,14 +91,6 @@ export class MessagingClient {
       case "accepted":
         this.closePeer();
         this.patch({ selectedPeer: message.peer, conversation: { id: message.session, peer: message.peer, status: "connecting" }, notice: "" });
-        try {
-          const messages = await readHistory(this.state.self!.id, message.peer.id);
-          if (this.stopped || this.state.conversation?.id !== message.session) return;
-          this.patch({ messages });
-        } catch {
-          this.patch({ historyNotice: "Saved history could not be loaded from this browser." });
-        }
-        if (this.stopped || this.state.conversation?.id !== message.session) return;
         await this.startPeer(message.session, message.initiator);
         break;
       case "description": {
@@ -161,7 +151,8 @@ export class MessagingClient {
     this.transport = new DrawingTransport(channel, message => {
       const conversation = this.state.conversation;
       if (!conversation || conversation.id !== session) return;
-      this.append({ ...message, peerId: conversation.peer.id, outgoing: false, delivery: "delivered" });
+      this.patch({ messages: [...this.state.messages, { ...message, peerId: conversation.peer.id,
+        outgoing: false, delivery: "delivered" as const }].slice(-100) });
     }, reason => this.fail(reason));
     channel.onopen = () => {
       const conversation = this.state.conversation;
@@ -196,40 +187,19 @@ export class MessagingClient {
     const transport = this.transport;
     if (conversation?.status !== "connected" || !transport) throw new Error("Connect with someone before sending.");
     encodeMessage(message);
-    const owner = this.state.self!.id;
-    const outgoing: ChatMessage = { ...message, peerId: conversation.peer.id, outgoing: true, delivery: "sending" };
-    this.append(outgoing);
+    this.patch({ messages: [...this.state.messages, { ...message, peerId: conversation.peer.id, outgoing: true, delivery: "sending" as const }].slice(-100) });
     try {
       await transport.send(message);
-      this.markDelivery(owner, outgoing, "delivered");
+      this.markDelivery(message.id, "delivered");
     } catch (error) {
-      this.markDelivery(owner, outgoing, "unconfirmed");
+      this.markDelivery(message.id, "unconfirmed");
       if (this.transport === transport) this.fail(error instanceof Error ? error.message : "Drawing transfer failed.");
       throw error;
     }
   }
 
-  private append(message: ChatMessage) {
-    const messages = this.state.messages.filter(existing => existing.peerId === message.peerId);
-    if (messages.some(existing => existing.id === message.id && existing.outgoing === message.outgoing)) return;
-    this.patch({ messages: [...messages, message].slice(-HISTORY_LIMIT) });
-    this.persist(this.state.self!.id, message);
-  }
-
-  private persist(owner: string, message: ChatMessage, updateOnly = false) {
-    void saveHistory(owner, message, updateOnly).catch(() => {
-      if (!this.stopped && this.state.self?.id === owner) {
-        this.patch({ historyNotice: "This browser could not save message history. Some messages may be missing after reconnecting." });
-      }
-    });
-  }
-
-  private markDelivery(owner: string, outgoing: ChatMessage, delivery: ChatMessage["delivery"]) {
-    const updated = { ...outgoing, delivery };
-    this.persist(owner, updated, true);
-    if (this.state.self?.id !== owner) return;
-    this.patch({ messages: this.state.messages.map(message =>
-      message.outgoing && message.peerId === outgoing.peerId && message.id === outgoing.id ? updated : message) });
+  private markDelivery(id: string, delivery: ChatMessage["delivery"]) {
+    this.patch({ messages: this.state.messages.map(message => message.id === id ? { ...message, delivery } : message) });
   }
 
   private closePeer() {
