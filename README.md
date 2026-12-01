@@ -9,7 +9,7 @@ Home page at Sketchatp2p.onrender.com
 Users can register at Sketchatp2p.onrender.com/register
 (This may take a minute, literally, if the page was previously inactive)
 
-After, registering login in using the information from register page.
+After registering, login in using the information from register page.
 
 You will load into the workspace.
 Another user must be online in order to communicate with them.
