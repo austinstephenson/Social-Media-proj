@@ -13,7 +13,7 @@ After registering, login in using the information from register page.
 
 You will load into the workspace.
 Another user must be online in order to communicate with them.
-Press an active user's username to invite them to chat. If, they accept you will be connected through WEBRTC.
+Press an active user's username to invite them to chat. If they accept, you will be connected through WEBRTC.
 
 Use the color swatches and pixel slider, undo, redo, and clear to draw an image on the canvas.
 You can place text underneath your image before you send it.
@@ -27,6 +27,7 @@ Logging in takes you to the FastAPI page https://sketchat.onrender.com/docs.
 
 If not accessed in this way this page is forbidden and not display.
 Additionally, FastAPI commands that access other users' information requires an admin token and will be rejected.
+
 
 
 ## Will's guide on how to run the connected front/back environment locally (WORKS with DEVS only)
