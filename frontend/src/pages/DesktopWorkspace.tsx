@@ -134,7 +134,7 @@ function DesktopWorkspace() {
             <p>Your drawings and captions will appear here.</p>
           </div>}
           {messages.map(message => (
-            <article key={message.id} className={`message ${message.outgoing ? "outgoing" : "incoming"}`}>
+            <article key={`${message.outgoing}:${message.id}`} className={`message ${message.outgoing ? "outgoing" : "incoming"}`}>
               <div className="message-info"><strong>{message.outgoing ? "You" : recipient?.name}</strong>
                 <time dateTime={new Date(message.sentAt).toISOString()}>{new Date(message.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>
               <DrawingPreview drawing={message.drawing} />
@@ -146,7 +146,8 @@ function DesktopWorkspace() {
           ))}
           <div ref={endOfMessages} />
         </div>
-        <p className="connection-notice">Drawings travel over an encrypted peer connection. Both people must stay online. Only the latest 100 messages are kept in this tab; refreshing clears them.</p>
+        {state.historyNotice && <p className="workspace-notice" role="alert">{state.historyNotice}</p>}
+        <p className="connection-notice">Drawings travel over an encrypted peer connection. This browser saves the latest 100 messages per contact and shows them when you reconnect.</p>
       </section>
     </main>
   );
